@@ -291,7 +291,7 @@ function renderImage(input){
     <p class="note" id="imgwait">Creating your image… this can take 10–40 seconds.</p>
     <img id="genimg" alt="${esc(desc)}" style="width:100%;height:auto;border-radius:8px;background:var(--pan);aspect-ratio:${w}/${h}">
     <div class="acts"><a href="${esc(url)}" target="_blank" rel="noopener"><button type="button" class="ghost">Open full size to save</button></a><button type="button" class="ghost" id="imgagain">Make another</button></div>
-    <p class="note">Free images from Pollinations.ai. Add your text and logo in Canva. Check every image before you post it, and never use AI images as real before-and-after or patient photos.</p></div>`;
+    <p class="note">Free images from Pollinations.ai. Free images carry a small watermark, and if you see a "Busy right now" picture, wait 15 seconds and press Make another. Add your text and logo in Canva. Check every image before you post it, and never use AI images as real before-and-after or patient photos.</p></div>`;
   const img=$('genimg');
   img.onload=()=>{$('imgwait').textContent=''};
   img.onerror=()=>{$('imgwait').textContent='The free image service is busy or unavailable right now. Wait a minute and try again.';};
