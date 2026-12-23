@@ -138,7 +138,7 @@ pre.code{white-space:pre-wrap;background:var(--pan);padding:12px;border-radius:6
 </section>
 
 <section class="panel" id="p-tools">
-  <div class="intro"><h1>Quick tools</h1><p>Write SEO titles, meta descriptions, emails, review replies, blog outlines and FAQ schema in seconds.</p></div>
+  <div class="intro"><h1>Quick tools</h1><p>Write SEO titles, meta descriptions, emails, review replies, blog outlines and FAQ schema, and create free images, in seconds.</p></div>
   <div class="toolpick" id="toolpick" role="radiogroup" aria-label="Choose a tool"></div>
   <form id="f-tool"></form>
   <p class="err" id="e-tool"></p>
@@ -260,6 +260,9 @@ const F={
   recipient:['Who is it to? (optional)','input','','e.g. Dr. Sharma, clinic owner'],points:['Key points to include','textarea','','Price, offer, dates, anything important'],
   tone:['Tone','select',['Friendly and professional','Formal','Short and direct','Warm and personal']],sender:['Sign off as','input','Abrar'],
   stars:['Star rating','select',['5','4','3','2','1']],review:['Paste the review','textarea',''],
+  imgPrompt:['Describe the image','textarea','','e.g. Bright modern dental clinic reception with a smiling receptionist, morning light'],
+  imgStyle:['Style','select',['Realistic photo','Clean flat illustration','3D render','Festive poster background','Minimal product shot','Watercolour']],
+  imgSize:['Size','select',['Square post 1080×1080','Instagram story 1080×1920','Website banner 1200×630','YouTube thumbnail 1280×720']],
   faqs:['Questions and answers','textarea','','Q: What are your timings?\nA: 10 am to 8 pm, Monday to Saturday.\nQ: Do you take walk-ins?\nA: Yes, but booking is faster.']
 };
 const TOOLS=[
@@ -268,8 +271,34 @@ const TOOLS=[
   {id:'email',n:'Email drafter',d:'Email, WhatsApp or LinkedIn, 3 versions',f:['channel','purpose','recipient','points','tone','sender']},
   {id:'review-reply',n:'Review reply writer',d:'Polite replies to Google reviews',f:['business','category','stars','review','sender']},
   {id:'blog-outline',n:'Blog outline generator',d:'Title, meta, outline and FAQs',f:['business','category','city','topic','keyword']},
-  {id:'faq-schema',n:'FAQ schema generator',d:'Q&A into Google-ready code',f:['faqs']}
+  {id:'faq-schema',n:'FAQ schema generator',d:'Q&A into Google-ready code',f:['faqs']},
+  {id:'image',n:'Image generator',d:'Free AI images for posts and ads',f:['imgPrompt','imgStyle','imgSize'],client:true}
 ];
+const SIZES={'Square post 1080×1080':[1080,1080],'Instagram story 1080×1920':[1080,1920],'Website banner 1200×630':[1200,630],'YouTube thumbnail 1280×720':[1280,720]};
+const STYLE={'Realistic photo':'realistic professional photograph, natural light, sharp focus','Clean flat illustration':'clean flat vector illustration, simple shapes, soft colours','3D render':'high quality 3D render, soft studio lighting','Festive poster background':'festive Indian celebration poster background, warm lights, space for text','Minimal product shot':'minimal product photography on plain background, soft shadow','Watercolour':'soft watercolour painting'};
+let lastImg=0;
+function renderImage(input){
+  const desc=input.imgPrompt.trim();
+  if(!desc){$('e-tool').textContent='Describe the image you want.';return}
+  const wait=15000-(Date.now()-lastImg);
+  if(wait>0){$('e-tool').textContent=`The free image service allows one image every 15 seconds. Try again in ${Math.ceil(wait/1000)} seconds.`;return}
+  lastImg=Date.now();
+  const [w,h]=SIZES[input.imgSize]||[1080,1080];
+  const prompt=`${desc}. ${STYLE[input.imgStyle]||''}. No text, no words, no letters, no watermark.`;
+  const seed=Math.floor(Math.random()*1e9);
+  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux`;
+  $('o-tool').innerHTML=`<div class="card" style="max-width:640px"><b>${esc(input.imgStyle)} · ${w}×${h}</b>
+    <p class="note" id="imgwait">Creating your image… this can take 10–40 seconds.</p>
+    <img id="genimg" alt="${esc(desc)}" style="width:100%;height:auto;border-radius:8px;background:var(--pan);aspect-ratio:${w}/${h}">
+    <div class="acts"><a href="${esc(url)}" target="_blank" rel="noopener"><button type="button" class="ghost">Open full size to save</button></a><button type="button" class="ghost" id="imgagain">Make another</button></div>
+    <p class="note">Free images from Pollinations.ai. Add your text and logo in Canva. Check every image before you post it, and never use AI images as real before-and-after or patient photos.</p></div>`;
+  const img=$('genimg');
+  img.onload=()=>{$('imgwait').textContent=''};
+  img.onerror=()=>{$('imgwait').textContent='The free image service is busy or unavailable right now. Wait a minute and try again.';};
+  img.src=url;
+  $('imgagain').onclick=()=>renderImage(input);
+  $('o-tool').scrollIntoView({behavior:'smooth'});
+}
 let cats='';let curTool=TOOLS[0];
 $('toolpick').innerHTML=TOOLS.map((t,i)=>`<button type="button" role="radio" aria-checked="${i===0}" data-tool="${t.id}"><b>${t.n}</b><small>${t.d}</small></button>`).join('');
 function drawTool(){
@@ -281,14 +310,16 @@ function drawTool(){
     else if(type==='select')ctl=opts(k);
     else if(type==='textarea')ctl=`<textarea id="t-${k}" rows="${k==='faqs'?8:4}" placeholder="${esc((ph||'').replace(/\\n/g,'\n'))}"></textarea>`;
     else ctl=`<input id="t-${k}" value="${esc(def||'')}" placeholder="${esc(ph||'')}">`;
-    return `<label${full}>${l}${ctl}</label>`}).join('')+`<button type="submit">${curTool.id==='faq-schema'?'Create schema':'Generate'}</button>`;
+    return `<label${full}>${l}${ctl}</label>`}).join('')+`<button type="submit">${curTool.id==='faq-schema'?'Create schema':curTool.id==='image'?'Create image':'Generate'}</button>`;
   try{const saved=JSON.parse(localStorage.getItem('as_tool_fields')||'{}');for(const k of curTool.f){const el=$('t-'+k);if(el&&saved[k]&&k!=='review'&&k!=='points')el.value=saved[k]}}catch{}
   $('o-tool').innerHTML='';$('e-tool').textContent='';
 }
 $('toolpick').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b)return;curTool=TOOLS.find(t=>t.id===b.dataset.tool);document.querySelectorAll('#toolpick button').forEach(x=>x.setAttribute('aria-checked',x===b));drawTool()});
 $('f-tool').addEventListener('submit',async e=>{
-  e.preventDefault();$('e-tool').textContent='';busy(e.target,true,'Writing…');
+  e.preventDefault();$('e-tool').textContent='';
   const input={};for(const k of curTool.f)input[k]=$('t-'+k).value;
+  if(curTool.client){renderImage(input);return}
+  busy(e.target,true,'Writing…');
   try{const keep=JSON.parse(localStorage.getItem('as_tool_fields')||'{}');['business','category','city','sender'].forEach(k=>{if(input[k])keep[k]=input[k]});localStorage.setItem('as_tool_fields',JSON.stringify(keep))}catch{}
   try{renderTool(await call('/api/tool',{tool:curTool.id,input}))}catch(err){$('e-tool').textContent=err.message}
   busy(e.target,false);
