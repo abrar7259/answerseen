@@ -69,6 +69,11 @@ ol.fix li{border-left:3px solid var(--slate);padding-left:14px}
 .card button{justify-self:start;min-height:36px;font-size:14px;padding:0 12px}
 pre.code{white-space:pre-wrap;background:var(--pan);padding:12px;border-radius:6px;font-size:13px;overflow:auto}
 .demo{background:var(--warn);color:#fff;padding:8px 12px;border-radius:6px;font-weight:600;margin-bottom:16px}
+.toolpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.toolpick button{background:var(--pan);color:var(--ink);text-align:left;padding:12px 14px;min-height:64px;display:grid;gap:2px;border:2px solid transparent}
+.toolpick button small{font-weight:400;color:var(--mute);font-size:13px}
+.toolpick button[aria-checked=true]{border-color:var(--red);background:var(--bg)}
+.count{font-size:12px;color:var(--mute)}.count.bad{color:var(--red)}
 @media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.top{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -86,6 +91,7 @@ pre.code{white-space:pre-wrap;background:var(--pan);padding:12px;border-radius:6
   <button role="tab" data-t="scan" aria-selected="true">AI visibility</button>
   <button role="tab" data-t="audit" aria-selected="false">SEO audit</button>
   <button role="tab" data-t="kit" aria-selected="false">Marketing kit</button>
+  <button role="tab" data-t="tools" aria-selected="false">Quick tools</button>
   <button role="tab" data-t="history" aria-selected="false">History</button>
 </nav>
 
@@ -131,6 +137,14 @@ pre.code{white-space:pre-wrap;background:var(--pan);padding:12px;border-radius:6
   <div class="out" id="o-kit"></div>
 </section>
 
+<section class="panel" id="p-tools">
+  <div class="intro"><h1>Quick tools</h1><p>Write SEO titles, meta descriptions, emails, review replies, blog outlines and FAQ schema in seconds.</p></div>
+  <div class="toolpick" id="toolpick" role="radiogroup" aria-label="Choose a tool"></div>
+  <form id="f-tool"></form>
+  <p class="err" id="e-tool"></p>
+  <div class="out" id="o-tool"></div>
+</section>
+
 <section class="panel" id="p-history">
   <div class="intro"><h1>History</h1><p>Your recent scans and audits. Click one to open it again.</p></div>
   <div class="grid2"><div><h3>AI scans</h3><div id="h-scans"></div></div><div><h3>SEO audits</h3><div id="h-audits"></div></div></div>
@@ -173,7 +187,8 @@ function show(t){document.querySelectorAll('nav.tabs button').forEach(b=>b.setAt
 
 // status
 call('/api/status').then(s=>{
-  document.querySelectorAll('.cats').forEach(sel=>sel.innerHTML=s.categories.map(c=>`<option value="${c.id}">${esc(c.label)}</option>`).join(''));
+  cats=s.categories.map(c=>`<option value="${c.id}">${esc(c.label)}</option>`).join('');
+  document.querySelectorAll('.cats').forEach(sel=>sel.innerHTML=cats);drawTool();
   $('mode').textContent=s.demo?'Demo mode: add API keys for real scans':'Live: '+s.engines.map(e=>e.label).join(', ');
   $('codebox').hidden=!s.accessCode;if(s.accessCode)checkCode();
 }).catch(()=>{$('mode').textContent='Server not reachable'});
@@ -235,6 +250,56 @@ function renderKit(d){
   <h3 style="margin-top:28px">FAQs for your website</h3><div class="cards">${card('FAQ',(d.faq||[]).map(f=>`Q: ${f.q}\nA: ${f.a}`).join('\n\n'))}</div>
   <h3 style="margin-top:28px">LocalBusiness schema</h3><div class="card"><p class="note">Paste this into your homepage, inside the &lt;head&gt;.</p><pre class="code" data-text>${esc('<script type="application/ld+json">\n'+d.schema+'\n<\/script>')}</pre><button class="ghost" data-copy>Copy</button></div>`;
   $('o-kit').scrollIntoView({behavior:'smooth'});
+}
+
+// quick tools
+const F={
+  business:['Business name','input',''],category:['Type of business','cats',''],city:['City','input','Kalaburagi'],
+  topic:['Page or topic','input','','e.g. Root canal treatment'],keyword:['Main keyword (optional)','input','','e.g. root canal Kalaburagi'],
+  channel:['Message type','select',['Email','WhatsApp message','LinkedIn message']],purpose:['What is it for?','input','','e.g. Follow up after sending a proposal'],
+  recipient:['Who is it to? (optional)','input','','e.g. Dr. Sharma, clinic owner'],points:['Key points to include','textarea','','Price, offer, dates, anything important'],
+  tone:['Tone','select',['Friendly and professional','Formal','Short and direct','Warm and personal']],sender:['Sign off as','input','Abrar'],
+  stars:['Star rating','select',['5','4','3','2','1']],review:['Paste the review','textarea',''],
+  faqs:['Questions and answers','textarea','','Q: What are your timings?\nA: 10 am to 8 pm, Monday to Saturday.\nQ: Do you take walk-ins?\nA: Yes, but booking is faster.']
+};
+const TOOLS=[
+  {id:'seo-title',n:'SEO title generator',d:'6 page titles, 45–60 characters',f:['business','category','city','topic','keyword'],max:60},
+  {id:'meta-description',n:'Meta description generator',d:'5 descriptions, 140–158 characters',f:['business','category','city','topic','keyword'],max:160},
+  {id:'email',n:'Email drafter',d:'Email, WhatsApp or LinkedIn, 3 versions',f:['channel','purpose','recipient','points','tone','sender']},
+  {id:'review-reply',n:'Review reply writer',d:'Polite replies to Google reviews',f:['business','category','stars','review','sender']},
+  {id:'blog-outline',n:'Blog outline generator',d:'Title, meta, outline and FAQs',f:['business','category','city','topic','keyword']},
+  {id:'faq-schema',n:'FAQ schema generator',d:'Q&A into Google-ready code',f:['faqs']}
+];
+let cats='';let curTool=TOOLS[0];
+$('toolpick').innerHTML=TOOLS.map((t,i)=>`<button type="button" role="radio" aria-checked="${i===0}" data-tool="${t.id}"><b>${t.n}</b><small>${t.d}</small></button>`).join('');
+function drawTool(){
+  const opts=sel=>`<select id="t-${sel}" >${(sel==='category'?null:F[sel][2]).map(o=>`<option>${esc(o)}</option>`).join('')}</select>`;
+  $('f-tool').innerHTML=curTool.f.map(k=>{const [l,type,def,ph]=F[k];
+    const full=type==='textarea'?' class="full"':'';
+    let ctl;
+    if(type==='cats')ctl=`<select id="t-${k}">${cats}</select>`;
+    else if(type==='select')ctl=opts(k);
+    else if(type==='textarea')ctl=`<textarea id="t-${k}" rows="${k==='faqs'?8:4}" placeholder="${esc((ph||'').replace(/\\n/g,'\n'))}"></textarea>`;
+    else ctl=`<input id="t-${k}" value="${esc(def||'')}" placeholder="${esc(ph||'')}">`;
+    return `<label${full}>${l}${ctl}</label>`}).join('')+`<button type="submit">${curTool.id==='faq-schema'?'Create schema':'Generate'}</button>`;
+  try{const saved=JSON.parse(localStorage.getItem('as_tool_fields')||'{}');for(const k of curTool.f){const el=$('t-'+k);if(el&&saved[k]&&k!=='review'&&k!=='points')el.value=saved[k]}}catch{}
+  $('o-tool').innerHTML='';$('e-tool').textContent='';
+}
+$('toolpick').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b)return;curTool=TOOLS.find(t=>t.id===b.dataset.tool);document.querySelectorAll('#toolpick button').forEach(x=>x.setAttribute('aria-checked',x===b));drawTool()});
+$('f-tool').addEventListener('submit',async e=>{
+  e.preventDefault();$('e-tool').textContent='';busy(e.target,true,'Writing…');
+  const input={};for(const k of curTool.f)input[k]=$('t-'+k).value;
+  try{const keep=JSON.parse(localStorage.getItem('as_tool_fields')||'{}');['business','category','city','sender'].forEach(k=>{if(input[k])keep[k]=input[k]});localStorage.setItem('as_tool_fields',JSON.stringify(keep))}catch{}
+  try{renderTool(await call('/api/tool',{tool:curTool.id,input}))}catch(err){$('e-tool').textContent=err.message}
+  busy(e.target,false);
+});
+function renderTool(d){
+  const max=curTool.max;
+  $('o-tool').innerHTML=`${d.demo?'<div class="demo">Template result: the AI could not be reached, so this is a basic example. Check your API key or try again.</div>':''}<div class="cards">${d.items.map(x=>{
+    const n=x.text.length,bad=max&&(n>max||n<(max===60?30:120));
+    const full=(x.subject?'Subject: '+x.subject+'\n\n':'')+x.text;
+    return `<div class="card"><b>${esc(x.title)}</b>${x.subject?`<p class="note">Subject: ${esc(x.subject)}</p>`:''}<${x.code?'pre class="code"':'p'} data-text hidden>${esc(full)}</${x.code?'pre':'p'}><${x.code?'pre class="code"':'p'}>${esc(x.text)}</${x.code?'pre':'p'}>${max?`<span class="count${bad?' bad':''}">${n} characters</span>`:''}<button class="ghost" data-copy>Copy</button></div>`}).join('')}</div>`;
+  $('o-tool').scrollIntoView({behavior:'smooth'});
 }
 
 // history

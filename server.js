@@ -9,6 +9,7 @@ try { process.loadEnvFile(); } catch { /* no .env file: use real environment var
 const { runScan } = await import('./lib/scan.js');
 const { runAudit } = await import('./lib/seo.js');
 const { runKit } = await import('./lib/marketing.js');
+const { runTool } = await import('./lib/tools.js');
 const { enabledEngines } = await import('./lib/engines.js');
 const { categories } = await import('./lib/categories.js');
 const store = await import('./lib/store.js');
@@ -123,6 +124,13 @@ async function api(req, res, url) {
     };
     if (!input.business || !input.city) return send(res, 400, { error: 'Business name and city are required.' });
     return send(res, 200, await store.add('kits', await runKit(input)));
+  }
+  if (url.pathname === '/api/tool') {
+    try {
+      return send(res, 200, await runTool(clean(b.tool, 40), b.input || {}));
+    } catch (err) {
+      return send(res, 400, { error: String(err.message || err) });
+    }
   }
   return send(res, 404, { error: 'Not found' });
 }
