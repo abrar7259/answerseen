@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing | {{BUSINESS_NAME}}</title>
+<meta name="description" content="Simple monthly plans to check and improve how ChatGPT, Gemini and Perplexity recommend your local business. Prices in rupees.">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/">Answer<span>Seen</span></a>
+  <nav><a href="/">Free scan</a><a href="/pricing" aria-current="page">Pricing</a><a href="/contact">Contact</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>Plans for every local business</h1>
+    <p>Pay monthly, cancel any time. Prices are in rupees <span id="gst">plus 18% GST</span>.</p>
+  </section>
+  <div class="plans" id="plans"><p class="note">Loading plans…</p></div>
+  <section class="faq">
+    <h2>Common questions</h2>
+    <details><summary>How do I get access after paying?</summary><p>Within one working day we send your login link and access code on WhatsApp and email, using the details you gave at payment.</p></details>
+    <details><summary>Can I cancel?</summary><p>Yes. Message us before your next billing date and you will not be charged again. See the <a href="/refund">refund policy</a>.</p></details>
+    <details><summary>Do you guarantee that ChatGPT will recommend me?</summary><p>No one can guarantee what AI assistants say. We track your visibility every week, show you what to fix, and in the Done-for-you plan we make the fixes for you.</p></details>
+    <details><summary>Is payment safe?</summary><p>Payments are handled by Razorpay. We never see or store your card or bank details.</p></details>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>© {{BUSINESS_NAME}}, {{CITY}}</span>
+  <nav><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refunds and cancellation</a><a href="/contact">Contact</a></nav>
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('/api/plans').then(r=>r.json()).then(d=>{
+  if(d.gst==='incl')document.getElementById('gst').textContent='including GST';
+  const wa=d.whatsapp?`https://wa.me/${d.whatsapp}?text=`:'';
+  document.getElementById('plans').innerHTML=d.plans.map(p=>{
+    const ok=/^https:\/\//.test(p.link);
+    const href=ok?p.link:(wa?wa+encodeURIComponent(`Hi, I want the AnswerSeen ${p.name} plan`):'/contact');
+    return `<div class="plan${p.popular?' hot':''}">${p.popular?'<span class="tag">Most popular</span>':''}
+      <h3>${esc(p.name)}</h3><div class="price">₹${esc(p.price)} <small>${esc(p.per)}</small></div>
+      <ul>${p.features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>
+      <a class="btn" href="${esc(href)}" rel="noopener">${ok?'Pay with Razorpay':'Talk to us on WhatsApp'}</a></div>`;
+  }).join('');
+}).catch(()=>{document.getElementById('plans').innerHTML='<p class="note">Plans could not load. Please refresh.</p>'});
+}
+</script>
+</body>
+</html>
