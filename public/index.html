@@ -209,7 +209,7 @@ function renderScan(d){
   const head=d.score>=60?`${d.input.business} shows up well in AI answers`:d.score>=30?`AI mentions ${d.input.business} sometimes, but others win more`:`AI rarely recommends ${d.input.business}`;
   const report=[`AnswerSeen AI visibility: ${d.input.business}, ${d.input.city}`,`Score ${d.score}/100, named in ${d.hits} of ${d.total} AI answers`,...(d.competitors.length?['','AI recommends most often:',...d.competitors.slice(0,3).map(c=>`- ${c.name} (${c.share}%)`)]:[]),'','Top fixes:',...d.fixes.slice(0,3).map((f,i)=>`${i+1}. ${f.title}`)].join('\n');
   $('o-scan').innerHTML=`${d.demo?'<div class="demo">Demo mode: these are sample results. Add your API keys to get real AI answers.</div>':''}
-  <div class="top">${ring(d.score)}<div class="cp"><h2>${esc(head)}</h2><p>Named in ${d.hits} of ${d.total} answers across ${d.engines.length} AI assistants${top?`. Most named instead: ${esc(top.name)}`:''}.${d.errors?` ${d.errors} answers failed and were skipped.`:''}</p>
+  <div class="top">${ring(d.score)}<div class="cp"><h2>${esc(head)}</h2><p>Named in ${d.hits} of ${d.total} answers across ${d.engines.length} AI assistants${top?`. Most named instead: ${esc(top.name)}`:''}.${d.errors?` ${d.errors} answers failed and were skipped.`:''}</p>${d.errors?`<p class="err">Error from the AI: ${esc((d.results.flatMap(r=>r.engines).find(x=>x.error)||{}).error||'')}</p>`:''}
   <div class="acts"><button data-copy>Copy</button><span class="note" style="align-self:center">report for WhatsApp</span></div><pre data-text hidden>${esc(report)}</pre></div></div>
   <div class="grid2"><div><h3>What each AI says</h3><div class="scroll"><table><thead><tr><th>Question</th>${d.engines.map(e=>`<th class="e">${esc(e.label)}</th>`).join('')}</tr></thead><tbody>
   ${d.results.map(r=>`<tr><td>${esc(r.question)}${r.engines.some(x=>x.answer&&!d.demo)?`<details><summary>Read answers</summary>${r.engines.map(x=>`<pre><b>${esc((d.engines.find(e=>e.id===x.engine)||{}).label)}</b>\n${esc(x.error?'Error: '+x.error:x.answer)}</pre>`).join('')}</details>`:''}</td>${r.engines.map(x=>`<td class="e ${x.error?'warn':x.mentioned?'y':'n'}" title="${esc(x.error||'')}">${x.error?'!':x.mentioned?'✓':'✗'}</td>`).join('')}</tr>`).join('')}
@@ -242,7 +242,7 @@ $('f-kit').addEventListener('submit',async e=>{
 });
 const card=(title,text)=>`<div class="card"><b>${esc(title)}</b><p data-text>${esc(text)}</p><button class="ghost" data-copy>Copy</button></div>`;
 function renderKit(d){
-  $('o-kit').innerHTML=`${d.demo?'<div class="demo">Template content: add an OpenAI or Gemini key for AI-written content.</div>':''}
+  $('o-kit').innerHTML=`${d.demo?'<div class="demo">Template content: the AI could not be reached.'+(d.error?'<br>Error: '+esc(d.error):'')+'</div>':''}
   <h3>Google Business Profile posts</h3><div class="cards">${(d.gbpPosts||[]).map((p,i)=>card('Post '+(i+1),p)).join('')}</div>
   <h3 style="margin-top:28px">Instagram captions</h3><div class="cards">${(d.captions||[]).map((p,i)=>card('Caption '+(i+1),p)).join('')}</div>
   <h3 style="margin-top:28px">WhatsApp broadcast</h3><div class="cards">${card('Message',d.whatsapp||'')}</div>
@@ -295,7 +295,7 @@ $('f-tool').addEventListener('submit',async e=>{
 });
 function renderTool(d){
   const max=curTool.max;
-  $('o-tool').innerHTML=`${d.demo?'<div class="demo">Template result: the AI could not be reached, so this is a basic example. Check your API key or try again.</div>':''}<div class="cards">${d.items.map(x=>{
+  $('o-tool').innerHTML=`${d.demo?`<div class="demo">Template result: the AI could not be reached, so this is a basic example.${d.error?'<br>Error: '+esc(d.error):''}</div>`:''}<div class="cards">${d.items.map(x=>{
     const n=x.text.length,bad=max&&(n>max||n<(max===60?30:120));
     const full=(x.subject?'Subject: '+x.subject+'\n\n':'')+x.text;
     return `<div class="card"><b>${esc(x.title)}</b>${x.subject?`<p class="note">Subject: ${esc(x.subject)}</p>`:''}<${x.code?'pre class="code"':'p'} data-text hidden>${esc(full)}</${x.code?'pre':'p'}><${x.code?'pre class="code"':'p'}>${esc(x.text)}</${x.code?'pre':'p'}>${max?`<span class="count${bad?' bad':''}">${n} characters</span>`:''}<button class="ghost" data-copy>Copy</button></div>`}).join('')}</div>`;
